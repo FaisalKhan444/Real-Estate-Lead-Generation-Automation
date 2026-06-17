@@ -1,0 +1,957 @@
+{
+  "name": "Real_Estate_Agent_Professional",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lead-capture",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "9c5581de-b259-4ccb-ad00-415377cf0709",
+      "name": "Lead Capture Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        -1232,
+        704
+      ],
+      "webhookId": "<WEBHOOK_ID>"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"status\": \"success\", \"message\": \"Lead captured\"}",
+        "options": {}
+      },
+      "id": "350fb22e-ff26-4eaf-ae34-aea863323a74",
+      "name": "Webhook Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        -1008,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "lead_id",
+              "value": "={{ $json.email }}_{{ $now }}"
+            },
+            {
+              "name": "name",
+              "value": "={{ $json.name }}"
+            },
+            {
+              "name": "email",
+              "value": "={{ $json.email }}"
+            },
+            {
+              "name": "phone",
+              "value": "={{ $json.phone }}"
+            },
+            {
+              "name": "location",
+              "value": "={{ $json.location }}"
+            },
+            {
+              "name": "property_interest",
+              "value": "={{ $json.property_type }}"
+            },
+            {
+              "name": "budget",
+              "value": "={{ $json.budget }}"
+            },
+            {
+              "name": "timeline",
+              "value": "={{ $json.timeline }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b3e83ae7-02bb-42da-814a-a444ddde2253",
+      "name": "Set Lead Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [
+        -1008,
+        608
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const aiResponse = $input.first().json.output;\nlet enrichedData;\n\ntry {\n  const jsonMatch = aiResponse.match(/\\{[^}]*\\}/s);\n  if (jsonMatch) {\n    enrichedData = JSON.parse(jsonMatch[0]);\n  } else {\n    throw new Error('No JSON found');\n  }\n} catch (e) {\n  enrichedData = {\n    buyer_type: 'unknown',\n    estimated_budget_range: 'not_specified',\n    buying_timeline: 'unknown',\n    lead_quality_score: 50,\n    key_insights: 'Unable to parse AI response'\n  };\n}\n\nconst originalData = $('Set Lead Data').first().json;\n\nreturn {\n  json: {\n    ...originalData,\n    ...enrichedData,\n    enrichment_timestamp: new Date().toISOString()\n  }\n};"
+      },
+      "id": "fe82272d-43fe-4c36-8729-6bb39d58c534",
+      "name": "Parse AI Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -208,
+        608
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "=95",
+              "operation": "largerEqual",
+              "value2": 70
+            }
+          ]
+        }
+      },
+      "id": "32b3ca42-ac9c-4563-8f9f-0099e538e96f",
+      "name": "Lead Quality Filter",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        240,
+        608
+      ]
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "value": "autotesttt10@gmail.com",
+          "mode": "list",
+          "cachedResultName": "autotesttt10@gmail.com"
+        },
+        "start": "={{ $now.plus({days: 1}).toISO() }}",
+        "end": "={{ $now.plus({days: 1, minutes: 30}).toISO() }}",
+        "additionalFields": {
+          "description": "=Lead Details: \n- Name: {{ $('Lead Capture Webhook').item.json.body.name }}\n- Email: {{ $('Lead Capture Webhook').item.json.body.email }}\n- Phone: {{ $('Lead Capture Webhook').item.json.body.phone }}\n- Location Interest: {{ $('Lead Capture Webhook').item.json.body.location }}\n- Property Type:{{ $('Lead Capture Webhook').item.json.body.property_type }}\n- Lead Score: {{ $('Parse AI Response').item.json.lead_quality_score }}\n- Buyer Type: {{ $('Parse AI Response').item.json.buyer_type }}\n- Timeline: {{ $('Lead Capture Webhook').item.json.body.timeline }}\nKey Insights: {{ $('Parse AI Response').item.json.key_insights }}"
+        }
+      },
+      "id": "5218363a-f893-4dff-a8a6-d4ac05973b4b",
+      "name": "Schedule Calendar Event",
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1,
+      "position": [
+        1232,
+        304
+      ],
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "qpmhBGgzTQWADyjq",
+          "name": "Google Calendar OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 24,
+        "unit": "seconds"
+      },
+      "id": "1db03556-8df5-4f11-a858-17a2a652bc99",
+      "name": "Wait 24 Hours",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1,
+      "position": [
+        528,
+        896
+      ],
+      "webhookId": "<WAIT_WEBHOOK_ID>"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Lead Data:\nName: {{ $('Lead Capture Webhook').item.json.body.name }}\nLocation: {{ $('Lead Capture Webhook').item.json.body.location }}\nProperty Interest: {{ $('Lead Capture Webhook').item.json.body.property_type }}\nBudget: {{ $('Lead Capture Webhook').item.json.body.budget }}\nTimeline: {{ $('Lead Capture Webhook').item.json.body.timeline }}\nPhone: {{ $('Lead Capture Webhook').item.json.body.phone }}\nEmail: {{ $('Lead Capture Webhook').item.json.body.email }}",
+        "options": {
+          "systemMessage": "=You are a real estate lead qualification expert. Analyze the lead data and provide enrichment in JSON format with: \n- buyer_type (investor/first_time/renter)\n- estimated_budget_range \n- buying_timeline (immediate/3months/6months/1year)\n- lead_quality_score (0-100)\n- key_insights\n\nAlways respond in valid JSON format only.\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        -560,
+        608
+      ],
+      "id": "a211e09f-f776-482e-a8c0-d59d2ce0552b",
+      "name": "AI Lead Enrichment"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Lead Details:\nName: {{ $('Lead Capture Webhook').item.json.body.name }}\nLocation: {{ $('Lead Capture Webhook').item.json.body.location }}\nProperty Interest: {{ $('Lead Capture Webhook').item.json.body.property_type }}\nBuyer Type: {{ $('Parse AI Response').item.json.buyer_type }}\nTimeline: {{ $('Parse AI Response').item.json.buying_timeline }}\nBudget Range: {{ $('Parse AI Response').item.json.estimated_budget_range }}\nKey Insights: {{ $('Parse AI Response').item.json.key_insights }}",
+        "options": {
+          "systemMessage": "=You are a professional real estate agent. Create a personalized, engaging message for a high-quality lead. Keep it conversational, mention specific details about their interest, and include a clear call-to-action to schedule a call. Maximum 150 words. Be professional but friendly."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        464,
+        304
+      ],
+      "id": "faae9149-6647-497b-af82-d50804c713a6",
+      "name": "AI High_Priority Message Agent"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Lead Details:\nName: {{ $('Lead Capture Webhook').item.json.body.name }}\nLocation: {{ $('Lead Capture Webhook').item.json.body.location }}\nProperty Interest: {{ $('Lead Capture Webhook').item.json.body.property_type }}\nBuyer Type:{{ $('Parse AI Response').item.json.buyer_type }}\nScore: {{ $('Parse AI Response').item.json.lead_quality_score }}\n",
+        "options": {
+          "systemMessage": "=Create a nurturing email for a medium-quality real estate lead. Be helpful, provide value, and maintain interest without being pushy. Include market insights or tips. Maximum 120 words. Focus on building relationship and trust."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        1168,
+        496
+      ],
+      "id": "3c78fcbb-3e85-4a67-b725-3f6a5035db93",
+      "name": "AI Nurture Message Agent1"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Lead: {{ $('Lead Capture Webhook').item.json.body.name }}\nLocation: {{ $('Lead Capture Webhook').item.json.body.location }}\nProperty Interest: {{ $('Lead Capture Webhook').item.json.body.property_type }}",
+        "options": {
+          "systemMessage": "=Create a friendly follow-up message for a real estate lead who hasn't responded. Be helpful, not pushy. Offer value like market updates or property alerts. Maximum 100 words. Show genuine interest in helping them find their dream property."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        816,
+        896
+      ],
+      "id": "f9ce74dd-fec1-446d-b7c0-8f43ea2a4cdf",
+      "name": "AI Follow up Message Agent"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Lead Analysis:\nLocation: {{ $('Lead Capture Webhook').item.json.body.location }}\nProperty Interest: {{ $('Lead Capture Webhook').item.json.body.property_type }}\nBuyer Type: {{ $('Parse AI Response').item.json.buyer_type }}\nBudget Range: {{ $('Parse AI Response').item.json.estimated_budget_range }}\nTimeline: {{ $('Lead Capture Webhook').item.json.body.timeline }}\nLead Score: {{ $('Parse AI Response').item.json.lead_quality_score }}\n",
+        "options": {
+          "systemMessage": "=You are a real estate market analyst. Provide actionable insights for an agent about this lead including: property recommendations, market trends for their area, pricing insights, and closing strategies. Be specific and data-driven. Format as bullet points. Maximum 200 words."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        1744,
+        352
+      ],
+      "id": "96a32954-4b41-404e-ba2e-026153279baa",
+      "name": "AI Market Insights Agent1"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Lead Capture Webhook').item.json.body.email }}",
+        "subject": "=Your {{ $('Lead Capture Webhook').item.json.body.location }} Property Search - Let's Connect!",
+        "emailType": "text",
+        "message": "=Hi {{ $('Lead Capture Webhook').item.json.body.name }},\n{{ $('AI High_Priority Message Agent').first().json.output }} \nI noticed you're looking for {{ $('Lead Capture Webhook').item.json.body.property_type }} in {{ $('Lead Capture Webhook').item.json.body.location }}Based on your timeline of {{ $('Lead Capture Webhook').item.json.body.timeline }}, I believe we can find you the perfect property within your budget range.\nHere's what I can offer:\n✅ Exclusive property listings in {{ $('Lead Capture Webhook').item.json.body.location }}\n✅ Market insights and pricing analysis\n✅ Personalized property recommendations\n✅ Free consultation call scheduled for tomorrow  I've already scheduled a 30-minute consultation call for us tomorrow. You'll receive a calendar invite shortly. \nLooking forward to helping you find your dream property! \nBest regards,\nYour Real Estate Expert\n📞 <YOUR_PHONE_NUMBER>\n📧 <YOUR_EMAIL> \nP.S. Reply to this email or call me directly - I'm here to answer all your questions!",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        880,
+        304
+      ],
+      "id": "327ddbc9-00ce-48bf-9205-5192f4726304",
+      "name": "Send High Priority Email1",
+      "webhookId": "<GMAIL_WEBHOOK_ID>",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "1MZd9ne3o4e1DXgL",
+          "name": "Gmail OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Lead Capture Webhook').item.json.body.email }}",
+        "subject": "={{ $('Lead Capture Webhook').item.json.body.location }} Market Update & Your Property Journey",
+        "emailType": "text",
+        "message": "=Hi {{ $('Lead Capture Webhook').item.json.body.name }},\n\n{{ $('AI Nurture Message Agent1').first().json.output }}\n\nI hope you're doing well! I wanted to share some valuable insights about the {{ $('Lead Capture Webhook').item.json.body.location }} real estate market that might interest you.\n\n🏡 Current Market Trends in {{ $('Lead Capture Webhook').item.json.body.location }}:\n• Property values have shown steady growth\n• Inventory levels are favorable for buyers\n• Interest rates remain competitive\n• Best time to buy is typically in the next 3-6 months\n\nSince you expressed interest in{{ $('Lead Capture Webhook').item.json.body.property_type }} , here are some tips:\n✅ Get pre-approved for financing early\n✅ Research neighborhood amenities\n✅ Consider future resale value\n✅ Don't rush - the right property will come\n\nI'm here to help whenever you're ready to take the next step. Whether you have questions about the market, need property recommendations, or want to discuss your timeline, feel free to reach out.\n\nWould you like me to set up property alerts for {{ $('Lead Capture Webhook').item.json.body.property_type }} in {{ $('Lead Capture Webhook').item.json.body.location }} ? I can send you new listings that match your criteria as soon as they hit the market.\n\nStay in touch,\nYour Real Estate Advisor\n📞 <YOUR_PHONE_NUMBER>\n📧 <YOUR_EMAIL>\n\nP.S. No pressure - I'm here to provide value and support your property journey at your own pace.\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1520,
+        608
+      ],
+      "id": "be1cbf03-57a5-49ff-a3a3-d5dc460775ec",
+      "name": "Send Nurture Email",
+      "webhookId": "<GMAIL_WEBHOOK_ID_2>",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "1MZd9ne3o4e1DXgL",
+          "name": "Gmail OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Lead Capture Webhook').item.json.body.email }}",
+        "subject": "=Quick Check-in - {{ $('Lead Capture Webhook').item.json.body.location }} Properties Update",
+        "emailType": "text",
+        "message": "=Hi {{ $('Lead Capture Webhook').item.json.body.name }},\n{{ $('AI Follow up Message Agent').first().json.output }}\nI hope you received my previous email about {{ $('Lead Capture Webhook').item.json.body.property_type }} opportunities in {{ $('Lead Capture Webhook').item.json.body.location }}. I wanted to follow up and see if you have any questions or if there's anything specific I can help you with.\n\n🆕 What's New This Week:\n- 3 new {{ $('Lead Capture Webhook').item.json.body.property_type }} listings in {{ $('Lead Capture Webhook').item.json.body.location }}\n- Updated market analysis for your area\n- New financing options available\n- Exclusive off-market opportunities\n\nI understand that buying property is a big decision, and I'm here to support you every step of the way - no pressure, just helpful guidance when you need it.\n\nHere's how I can help you right now:\n✅ Send you personalized property recommendations\n✅ Provide detailed market analysis for {{ $('Lead Capture Webhook').item.json.body.location }}\n✅ Connect you with trusted mortgage brokers\n✅ Schedule a no-obligation consultation call\n\nIf you're not ready to move forward right now, that's perfectly fine! I'll keep you updated with valuable market insights and new opportunities as they arise.\n\nJust reply with \"YES\" if you'd like me to send you the latest {{ $('Lead Capture Webhook').item.json.body.property_type }} listings in {{ $('Lead Capture Webhook').item.json.body.location }}, or \"PAUSE\" if you'd prefer to hear from me less frequently.\n\nBest regards,\nYour Real Estate Partner\n📞 <YOUR_PHONE_NUMBER>\n📧 <YOUR_EMAIL>\n\nP.S. I'm always just a phone call or email away. Don't hesitate to reach out with any questions!",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1232,
+        896
+      ],
+      "id": "68879eeb-8ab1-403c-a325-4c9cf1b2f7c3",
+      "name": "Send Follow up Email",
+      "webhookId": "<GMAIL_WEBHOOK_ID_3>",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "1MZd9ne3o4e1DXgL",
+          "name": "Gmail OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "malikhanab11@gmail.com",
+        "subject": "=`Lead Insights & Recommendations - {{ $('Lead Capture Webhook').item.json.body.name }}`",
+        "emailType": "text",
+        "message": "=Agent Insights for Lead: {{ $('Lead Capture Webhook').item.json.body.name }}  {{ $('AI Market Insights Agent1').first().json.output }}  --- Lead Summary:\n- Score: {{ $('Parse AI Response').item.json.lead_quality_score }}/100 - Contact:  {{ $('Lead Capture Webhook').item.json.body.email }}| {{ $('Lead Capture Webhook').item.json.body.phone }} \n- Interest:{{ $('Lead Capture Webhook').item.json.body.property_type }}  in {{ $('Lead Capture Webhook').item.json.body.location }}\n- Type:{{ $('Parse AI Response').item.json.buyer_type }} \n- Timeline:{{ $('Lead Capture Webhook').item.json.body.timeline }}\nNext Steps: Follow up within 24 hours for optimal conversion.",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        2096,
+        352
+      ],
+      "id": "3c1ed295-399a-4d59-8a57-5a6c141a1701",
+      "name": "Agent Insights Email",
+      "webhookId": "<GMAIL_WEBHOOK_ID_4>",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "1MZd9ne3o4e1DXgL",
+          "name": "Gmail OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -480,
+        832
+      ],
+      "id": "62aaa9fa-56a3-4682-93f2-e153597479b0",
+      "name": "Agent_1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "6oooIaoK7p3kO1EB",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        544,
+        528
+      ],
+      "id": "ed6d111d-caf8-47c5-a0f6-a4de7accd570",
+      "name": "Agent_2",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "6oooIaoK7p3kO1EB",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1824,
+        576
+      ],
+      "id": "79183096-cec6-4efe-8eb1-eb3ac09ad8b8",
+      "name": "Agent_5",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "6oooIaoK7p3kO1EB",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1248,
+        720
+      ],
+      "id": "20317bce-4cbe-410d-a823-42cf51483dd9",
+      "name": "Agent_3",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "6oooIaoK7p3kO1EB",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        896,
+        1120
+      ],
+      "id": "3107d89d-a380-40d2-88fa-1de6b6d80dfc",
+      "name": "Agent_4",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "6oooIaoK7p3kO1EB",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "WEBHOOK TRIGGER NODE\n\n Purpose: \n- Captures real estate leads from forms, Facebook ads, website submissions\n- Entry point for all lead data into the qualification workflow\n",
+        "height": 320,
+        "width": 560
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -2032,
+        320
+      ],
+      "typeVersion": 1,
+      "id": "886f0762-b889-4c26-9bbe-9581686f756a",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "AI LEAD ENRICHMENT AGENT\n\n Purpose: \n- Analyzes raw lead data using AI to determine lead quality and buyer profile\n- Generates lead score (0-100) for qualification filtering\n- Enriches lead with buyer insights and market intelligence",
+        "height": 560,
+        "width": 816,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -960,
+        -176
+      ],
+      "typeVersion": 1,
+      "id": "c7675eaa-96e4-405d-93a1-d4f586156b05",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "📝 AI HIGH PRIORITY MESSAGE AGENT\n\n🎯 Purpose: \n- Creates personalized, urgent engagement messages for high-quality leads (70+ score)\n- Generates compelling call-to-action content for immediate follow-up\n- Tailors messaging based on lead's specific property interests and timeline\n",
+        "height": 320,
+        "width": 1088,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -16,
+        -128
+      ],
+      "typeVersion": 1,
+      "id": "ea44df07-380a-4346-9f5c-0c271117d76e",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "content": "AI NURTURE MESSAGE AGENT\nPurpose: \n- Creates relationship-building messages for medium-quality leads (50-69 score)\n- Provides value through market insights and educational content\n- Maintains engagement without being pushy or aggressive\n",
+        "height": 432,
+        "width": 912,
+        "color": 2
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        992,
+        1520
+      ],
+      "typeVersion": 1,
+      "id": "27e56354-9662-4090-af40-8f0d40f1312b",
+      "name": "Sticky Note3"
+    },
+    {
+      "parameters": {
+        "content": "\n\n\n\n\n\n\n\n\n\n\n\n\n\n                            \n\n\n\n \n\n\n\n\n\nAI FOLLOW-UP MESSAGE AGENT\n🎯 Purpose: \n- Creates gentle follow-up messages for leads who haven't responded after 24 hours\n- Re-engages prospects with fresh value and new opportunities\n- Maintains professional persistence without being annoying\n\n\n\n                                       \n\n\n",
+        "height": 432,
+        "width": 1072,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -176,
+        1408
+      ],
+      "typeVersion": 1,
+      "id": "dba2e439-24ff-4916-84b3-e0e853427176",
+      "name": "Sticky Note4"
+    },
+    {
+      "parameters": {
+        "content": " AI MARKET INSIGHTS AGENT\n\n Purpose: \n- Provides actionable market insights and recommendations for agents\n- Analyzes lead data to suggest optimal closing strategies\n- Generates data-driven property recommendations and pricing insights\n",
+        "height": 544,
+        "width": 768,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        2496,
+        960
+      ],
+      "typeVersion": 1,
+      "id": "4b4469ca-d3a1-418f-af2d-e802a0ff1220",
+      "name": "Sticky Note5"
+    },
+    {
+      "parameters": {
+        "content": "Webhook Response\n",
+        "width": 976,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -1568,
+        1392
+      ],
+      "typeVersion": 1,
+      "id": "e40d69c4-908b-45b2-ba4d-8a4391d4e4e8",
+      "name": "Sticky Note6"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.hubapi.com/contacts/v1/contact/createOrUpdate/email/{{ $json.body.email }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $env.HUBSPOT_API_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"properties\": [\n    { \"property\": \"firstname\", \"value\": \"{{ $('Lead Capture Webhook').item.json.body.name.split(' ')[0] }}\" },\n    { \"property\": \"lastname\", \"value\": \"{{ $('Lead Capture Webhook').item.json.body.name.split(' ').slice(1).join(' ') }}\" },\n    { \"property\": \"email\", \"value\": \"{{ $('Lead Capture Webhook').item.json.body.email }}\" },\n    { \"property\": \"phone\", \"value\": \"{{ $('Lead Capture Webhook').item.json.body.phone }}\" },\n    { \"property\": \"city\", \"value\": \"{{ $('Lead Capture Webhook').item.json.body.location }}\" },\n    { \"property\": \"hs_lead_status\", \"value\": \"NEW\" },\n    { \"property\": \"lifecyclestage\", \"value\": \"lead\" }\n  ]\n}",
+        "options": {}
+      },
+      "id": "9cc7aaba-4c3f-46c9-8c36-521d7cb468c2",
+      "name": "HubSpot - Upsert Contact",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -784,
+        608
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://api.hubapi.com/crm/v3/objects/contacts/{{ $('Lead Capture Webhook').item.json.body.email }}?idProperty=email",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $env.HUBSPOT_API_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"properties\": {\n    \"lead_quality_score\": \"{{ $json.lead_quality_score }}\",\n    \"buyer_type\": \"{{ $json.buyer_type }}\",\n    \"buying_timeline\": \"{{ $json.buying_timeline }}\",\n    \"estimated_budget_range\": \"{{ $json.estimated_budget_range }}\",\n    \"hs_lead_status\": \"{{ $json.lead_quality_score >= 70 ? 'IN_PROGRESS' : 'OPEN' }}\"\n  }\n}",
+        "options": {}
+      },
+      "id": "0dcf74d5-baeb-49ae-a94c-bc08ad26bbcd",
+      "name": "HubSpot - Update Enriched Data",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        16,
+        608
+      ]
+    }
+  ],
+  "pinData": {
+    "Lead Capture Webhook": [
+      {
+        "json": {
+          "headers": {
+            "host": "nappppu.app.n8n.cloud",
+            "user-agent": "PostmanRuntime/7.54.0",
+            "content-length": "211",
+            "accept": "*/*",
+            "accept-encoding": "gzip, br",
+            "cache-control": "no-cache",
+            "cdn-loop": "cloudflare; loops=1; subreqs=1",
+            "cf-connecting-ip": "54.86.50.139",
+            "cf-ew-via": "15",
+            "cf-ipcountry": "US",
+            "cf-ray": "a05ad780db36c58b-IAD",
+            "cf-visitor": "{\"scheme\":\"https\"}",
+            "cf-worker": "n8n.cloud",
+            "content-type": "application/json",
+            "postman-token": "fa31665f-80b8-4043-90e9-eaa21be381dd",
+            "x-forwarded-for": "54.86.50.139, 172.68.15.150",
+            "x-forwarded-host": "nappppu.app.n8n.cloud",
+            "x-forwarded-port": "443",
+            "x-forwarded-proto": "https",
+            "x-forwarded-server": "traefik-prod-users-gwc-12-5c887545d4-xwjzc",
+            "x-is-trusted": "yes",
+            "x-real-ip": "54.86.50.139"
+          },
+          "params": {},
+          "query": {},
+          "body": {
+            "name": "Ahmed Khan",
+            "email": "hanabmalik1@gmail.com",
+            "phone": "+92-300-1234567",
+            "location": "DHA Lahore",
+            "property_type": "3 Bedroom House",
+            "budget": "2 Crore PKR",
+            "timeline": "3 months"
+          },
+          "webhookUrl": "https://nappppu.app.n8n.cloud/webhook-test/lead-capture",
+          "executionMode": "test"
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      }
+    ],
+    "Webhook Response": [
+      {
+        "json": {
+          "headers": {
+            "host": "nappppu.app.n8n.cloud",
+            "user-agent": "PostmanRuntime/7.54.0",
+            "content-length": "211",
+            "accept": "*/*",
+            "accept-encoding": "gzip, br",
+            "cache-control": "no-cache",
+            "cdn-loop": "cloudflare; loops=1; subreqs=1",
+            "cf-connecting-ip": "54.86.50.139",
+            "cf-ew-via": "15",
+            "cf-ipcountry": "US",
+            "cf-ray": "a05ad780db36c58b-IAD",
+            "cf-visitor": "{\"scheme\":\"https\"}",
+            "cf-worker": "n8n.cloud",
+            "content-type": "application/json",
+            "postman-token": "fa31665f-80b8-4043-90e9-eaa21be381dd",
+            "x-forwarded-for": "54.86.50.139, 172.68.15.150",
+            "x-forwarded-host": "nappppu.app.n8n.cloud",
+            "x-forwarded-port": "443",
+            "x-forwarded-proto": "https",
+            "x-forwarded-server": "traefik-prod-users-gwc-12-5c887545d4-xwjzc",
+            "x-is-trusted": "yes",
+            "x-real-ip": "54.86.50.139"
+          },
+          "params": {},
+          "query": {},
+          "body": {
+            "name": "Ahmed Khan",
+            "email": "hanabmalik1@gmail.com",
+            "phone": "+92-300-1234567",
+            "location": "DHA Lahore",
+            "property_type": "3 Bedroom House",
+            "budget": "2 Crore PKR",
+            "timeline": "3 months"
+          },
+          "webhookUrl": "https://nappppu.app.n8n.cloud/webhook-test/lead-capture",
+          "executionMode": "test"
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Lead Capture Webhook": {
+      "main": [
+        [
+          {
+            "node": "Webhook Response",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Set Lead Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Lead Data": {
+      "main": [
+        [
+          {
+            "node": "HubSpot - Upsert Contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse AI Response": {
+      "main": [
+        [
+          {
+            "node": "HubSpot - Update Enriched Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lead Quality Filter": {
+      "main": [
+        [
+          {
+            "node": "AI High_Priority Message Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait 24 Hours",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "AI Nurture Message Agent1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Calendar Event": {
+      "main": [
+        [
+          {
+            "node": "AI Market Insights Agent1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 24 Hours": {
+      "main": [
+        [
+          {
+            "node": "AI Follow up Message Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Lead Enrichment": {
+      "main": [
+        [
+          {
+            "node": "Parse AI Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI High_Priority Message Agent": {
+      "main": [
+        [
+          {
+            "node": "Send High Priority Email1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Nurture Message Agent1": {
+      "main": [
+        [
+          {
+            "node": "Send Nurture Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Follow up Message Agent": {
+      "main": [
+        [
+          {
+            "node": "Send Follow up Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Market Insights Agent1": {
+      "main": [
+        [
+          {
+            "node": "Agent Insights Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send High Priority Email1": {
+      "main": [
+        [
+          {
+            "node": "Schedule Calendar Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Nurture Email": {
+      "main": [
+        [
+          {
+            "node": "AI Market Insights Agent1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agent_1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Lead Enrichment",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agent_2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI High_Priority Message Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agent_5": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Market Insights Agent1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agent_3": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Nurture Message Agent1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agent_4": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Follow up Message Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HubSpot - Upsert Contact": {
+      "main": [
+        [
+          {
+            "node": "AI Lead Enrichment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HubSpot - Update Enriched Data": {
+      "main": [
+        [
+          {
+            "node": "Lead Quality Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "140c0508-7a4a-4fa1-a7a4-290548c13ea7",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "5e946cf94bc92fc9ef9c541339a182bcefef9abcc60ef240953776457894cd26"
+  },
+  "id": "VoM8TpoDsDQlHwSb",
+  "tags": []
+}
